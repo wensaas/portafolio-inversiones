@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel de Inversiones · eToro Portfolio</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0d1117; --card: #161b22; --card2: #1c2230; --border: #30363d;
+  --text: #e6edf3; --text2: #8b949e;
+  --green: #3fb950; --red: #f85149; --blue: #58a6ff;
+  --yellow: #e3b341; --purple: #bc8cff; --teal: #00d4aa;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+/* HEADER */
+header { background: var(--card); border-bottom: 1px solid var(--border); padding: 0.9rem 2rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+.logo { font-size: 1.15rem; font-weight: 700; color: var(--blue); display: flex; align-items: center; gap: 0.5rem; }
+.logo span { color: var(--green); }
+.header-right { display: flex; gap: 0.75rem; align-items: center; }
+.last-update { font-size: 0.78rem; color: var(--text2); }
+
+/* MAIN */
+main { padding: 1.5rem 2rem 3rem; max-width: 1400px; margin: 0 auto; }
+@media (max-width: 768px) { main { padding: 1rem; } header { padding: 0.9rem 1rem; } }
+
+/* ALERT BANNER */
+.banner { background: rgba(248,81,73,0.12); border: 1px solid rgba(248,81,73,0.3); border-radius: 8px; padding: 0.75rem 1.25rem; margin-bottom: 1.5rem; font-size: 0.85rem; display: flex; align-items: center; gap: 0.75rem; }
+.banner.warn { background: rgba(227,179,65,0.12); border-color: rgba(227,179,65,0.3); }
+.banner.info { background: rgba(88,166,255,0.08); border-color: rgba(88,166,255,0.25); }
+
+/* KPI GRID */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.1rem 1.25rem; position: relative; overflow: hidden; }
+.kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+.kpi-card.c-blue::before { background: var(--blue); }
+.kpi-card.c-green::before { background: var(--green); }
+.kpi-card.c-red::before { background: var(--red); }
+.kpi-card.c-yellow::before { background: var(--yellow); }
+.kpi-card.c-purple::before { background: var(--purple); }
+.kpi-card.c-teal::before { background: var(--teal); }
+.kpi-label { font-size: 0.72rem; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem; }
+.kpi-value { font-size: 1.5rem; font-weight: 700; line-height: 1.1; margin-bottom: 0.2rem; }
+.kpi-sub { font-size: 0.78rem; color: var(--text2); margin-bottom: 0.4rem; }
+.kpi-badge { display: inline-flex; align-items: center; font-size: 0.72rem; padding: 0.15rem 0.45rem; border-radius: 10px; font-weight: 600; }
+.b-green { background: rgba(63,185,80,0.15); color: var(--green); }
+.b-red   { background: rgba(248,81,73,0.15); color: var(--red); }
+.b-yellow { background: rgba(227,179,65,0.15); color: var(--yellow); }
+.b-blue  { background: rgba(88,166,255,0.15); color: var(--blue); }
+.b-purple { background: rgba(188,140,255,0.15); color: var(--purple); }
+
+/* CHARTS */
+.charts-row { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+.charts-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+@media (max-width: 900px) { .charts-row, .charts-row2 { grid-template-columns: 1fr; } }
+.chart-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.1rem 1.25rem; }
+.chart-title { font-size: 0.75rem; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem; }
+
+/* SECTIONS */
+.section-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+@media (max-width: 700px) { .section-row { grid-template-columns: 1fr; } }
+.section-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.1rem 1.25rem; }
+.section-card.full { grid-column: 1 / -1; }
+.section-title { font-size: 0.95rem; font-weight: 700; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+
+/* INFO ROWS */
+.info-row { display: flex; justify-content: space-between; align-items: center; padding: 0.55rem 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+.info-row:last-child { border-bottom: none; }
+.info-label { color: var(--text2); }
+.info-value { font-weight: 600; }
+.g { color: var(--green) !important; }
+.r { color: var(--red) !important; }
+.b { color: var(--blue) !important; }
+.y { color: var(--yellow) !important; }
+.p { color: var(--purple) !important; }
+.t { color: var(--teal) !important; }
+
+/* TABLE */
+.table-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 1.5rem; }
+.table-header { padding: 0.9rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.table-title { font-size: 0.95rem; font-weight: 700; }
+.table-wrapper { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+thead th { background: var(--card2); padding: 0.65rem 0.9rem; text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text2); position: sticky; top: 0; white-space: nowrap; }
+tbody td { padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+tbody tr:hover { background: var(--card2); }
+tbody tr:last-child td { border-bottom: none; }
+
+/* PROGRESS */
+.progress-wrap { margin-top: 0.75rem; }
+.progress-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text2); margin-bottom: 0.35rem; }
+.progress-bar-bg { background: var(--border); border-radius: 4px; height: 7px; overflow: hidden; }
+.progress-bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s; }
+
+/* PROJ TABLE */
+.proj-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.proj-table th { background: var(--card2); padding: 0.55rem 0.75rem; text-align: left; font-size: 0.72rem; text-transform: uppercase; color: var(--text2); }
+.proj-table td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--border); }
+.proj-table tr.hl td { background: rgba(88,166,255,0.07); }
+.proj-table tr:last-child td { border-bottom: none; }
+
+/* BUTTONS */
+.btn { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.45rem 0.9rem; border-radius: 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer; border: none; transition: opacity 0.15s; }
+.btn:hover { opacity: 0.85; }
+.btn-primary { background: var(--blue); color: #fff; }
+.btn-success { background: var(--green); color: #fff; }
+.btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+.btn-sm { padding: 0.3rem 0.65rem; font-size: 0.76rem; }
+
+/* MODAL */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.modal { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.75rem; max-width: 480px; width: 100%; max-height: 92vh; overflow-y: auto; }
+.modal-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; }
+.modal-close { cursor: pointer; color: var(--text2); background: none; border: none; font-size: 1.15rem; padding: 0.2rem; }
+.form-group { margin-bottom: 1rem; }
+.form-label { display: block; font-size: 0.78rem; color: var(--text2); margin-bottom: 0.35rem; }
+.form-control { width: 100%; background: var(--card2); border: 1px solid var(--border); border-radius: 6px; padding: 0.55rem 0.75rem; color: var(--text); font-size: 0.875rem; }
+.form-control:focus { outline: none; border-color: var(--blue); }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+.form-hint { font-size: 0.72rem; color: var(--text2); margin-top: 0.25rem; }
+hr { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
+.tag { display: inline-block; font-size: 0.72rem; padding: 0.15rem 0.4rem; border-radius: 4px; font-weight: 600; }
+.tag-2025 { background: rgba(88,166,255,0.15); color: var(--blue); }
+.tag-2026 { background: rgba(63,185,80,0.15); color: var(--green); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">📈 <span>Portafolio</span> · eToro Dashboard</div>
+  <div class="header-right">
+    <span class="last-update" id="lblUpdate">—</span>
+    <button class="btn btn-outline btn-sm" onclick="openSettings()">⚙ Configurar</button>
+    <button class="btn btn-primary btn-sm" onclick="openAdd()">+ Aporte</button>
+  </div>
+</header>
+
+<main>
+  <!-- Banner dinámico -->
+  <div id="bannerArea"></div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <!-- Charts fila 1 -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-title">Inversión Acumulada · USD y COP</div>
+      <canvas id="chartGrowth" height="160"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Composición del Portafolio</div>
+      <canvas id="chartCompo" height="160"></canvas>
+    </div>
+  </div>
+
+  <!-- Charts fila 2 -->
+  <div class="charts-row2">
+    <div class="chart-card">
+      <div class="chart-title">Aportes por Monto (USD)</div>
+      <canvas id="chartAportes" height="160"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Proyección Dividendos (4% anual)</div>
+      <canvas id="chartDiv" height="160"></canvas>
+    </div>
+  </div>
+
+  <!-- Sección eToro + TRM -->
+  <div class="section-row">
+    <div class="section-card" id="cardEtoro"></div>
+    <div class="section-card" id="cardTRM"></div>
+  </div>
+
+  <!-- Fondotres + Dividendos -->
+  <div class="section-row">
+    <div class="section-card" id="cardFondo"></div>
+    <div class="section-card" id="cardDiv"></div>
+  </div>
+
+  <!-- Proyecciones -->
+  <div class="section-row">
+    <div class="section-card full" id="cardProj"></div>
+  </div>
+
+  <!-- Tabla de aportes -->
+  <div class="table-card">
+    <div class="table-header">
+      <div class="table-title">📋 Historial de Aportes</div>
+      <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+        <span style="font-size:0.78rem; color:var(--text2)" id="txCount"></span>
+        <button class="btn btn-outline btn-sm" onclick="exportCSV()">↓ CSV</button>
+        <button class="btn btn-success btn-sm" onclick="openAdd()">+ Aporte</button>
+      </div>
+    </div>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Año</th><th>Mes</th>
+            <th>USD</th><th>COP Pagado</th><th>TRM Compra</th>
+            <th>USD Acum.</th><th>COP Acum.</th><th>Nota</th>
+          </tr>
+        </thead>
+        <tbody id="txBody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- Modal: Configuración / Actualizar -->
+<div class="modal-overlay" id="modalSettings" style="display:none">
+  <div class="modal">
+    <div class="modal-title">
+      ⚙ Actualizar Portafolio
+      <button class="modal-close" onclick="closeModal('modalSettings')">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Valor actual eToro (USD)</label>
+      <input type="number" class="form-control" id="s_etoro" step="0.01" placeholder="5750">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">TRM actual (COP/USD)</label>
+        <input type="number" class="form-control" id="s_trmNow" step="1" placeholder="3619">
+      </div>
+      <div class="form-group">
+        <label class="form-label">TRM objetivo futuro</label>
+        <input type="number" class="form-control" id="s_trmFut" step="100" placeholder="4100">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Fondotres · Invertido (COP)</label>
+        <input type="number" class="form-control" id="s_fInv" placeholder="214400">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fondotres · Valor actual (COP)</label>
+        <input type="number" class="form-control" id="s_fAct" placeholder="218000">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Tasa dividendo anual (%)</label>
+      <input type="number" class="form-control" id="s_div" step="0.1" min="0" max="100" placeholder="4">
+      <div class="form-hint">Tu portafolio tiene 4% de dividendos anual neto</div>
+    </div>
+    <div style="margin-top:1.25rem; display:flex; gap:0.75rem;">
+      <button class="btn btn-primary" onclick="saveSettings()" style="flex:1">Guardar</button>
+      <button class="btn btn-outline" onclick="closeModal('modalSettings')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Añadir Aporte -->
+<div class="modal-overlay" id="modalAdd" style="display:none">
+  <div class="modal">
+    <div class="modal-title">
+      + Nuevo Aporte
+      <button class="modal-close" onclick="closeModal('modalAdd')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Año</label>
+        <select class="form-control" id="a_year">
+          <option>2025</option><option selected>2026</option><option>2027</option><option>2028</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mes</label>
+        <select class="form-control" id="a_month">
+          <option value="Ene">Enero</option><option value="Feb">Febrero</option>
+          <option value="Mar">Marzo</option><option value="Abr">Abril</option>
+          <option value="May" selected>Mayo</option><option value="Jun">Junio</option>
+          <option value="Jul">Julio</option><option value="Ago">Agosto</option>
+          <option value="Sep">Septiembre</option><option value="Oct">Octubre</option>
+          <option value="Nov">Noviembre</option><option value="Dic">Diciembre</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">USD comprado</label>
+        <input type="number" class="form-control" id="a_usd" step="1" placeholder="50" oninput="calcCOPAuto()">
+      </div>
+      <div class="form-group">
+        <label class="form-label">TRM de la compra</label>
+        <input type="number" class="form-control" id="a_trm" step="1" placeholder="3619" oninput="calcCOPAuto()">
+        <div class="form-hint">Deja vacío para usar TRM actual</div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">COP pagado <span style="color:var(--text2)">(se calcula automático)</span></label>
+      <input type="number" class="form-control" id="a_cop" step="1" placeholder="Auto: USD × TRM">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nota (opcional)</label>
+      <input type="text" class="form-control" id="a_note" placeholder="Ej: aporte mensual, dividendo reinvertido...">
+    </div>
+    <div style="margin-top:1.25rem; display:flex; gap:0.75rem;">
+      <button class="btn btn-success" onclick="saveAporte()" style="flex:1">Añadir Aporte</button>
+      <button class="btn btn-outline" onclick="closeModal('modalAdd')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATOS BASE (del Excel · eToro 2025-2026)
+// ============================================================
+const BASE_TX = [
+  {id:1,  year:2025, month:'', usd:50,  cop:221247,  note:''},
+  {id:2,  year:2025, month:'', usd:50,  cop:214690,  note:''},
+  {id:3,  year:2025, month:'', usd:50,  cop:213568,  note:''},
+  {id:4,  year:2025, month:'', usd:50,  cop:210900,  note:''},
+  {id:5,  year:2025, month:'', usd:80,  cop:337491,  note:''},
+  {id:6,  year:2025, month:'', usd:65,  cop:273000,  note:''},
+  {id:7,  year:2025, month:'', usd:50,  cop:211799,  note:''},
+  {id:8,  year:2025, month:'', usd:50,  cop:211082,  note:''},
+  {id:9,  year:2025, month:'', usd:50,  cop:213650,  note:''},
+  {id:10, year:2025, month:'', usd:50,  cop:227000,  note:''},
+  {id:11, year:2025, month:'', usd:460, cop:2006800, note:'Aporte grande'},
+  {id:12, year:2025, month:'', usd:50,  cop:217495,  note:''},
+  {id:13, year:2025, month:'', usd:140, cop:611311,  note:''},
+  {id:14, year:2025, month:'', usd:160, cop:676141,  note:''},
+  {id:15, year:2025, month:'', usd:50,  cop:213451,  note:''},
+  {id:16, year:2025, month:'', usd:50,  cop:215400,  note:''},
+  {id:17, year:2025, month:'', usd:50,  cop:210761,  note:''},
+  {id:18, year:2025, month:'', usd:50,  cop:209975,  note:''},
+  {id:19, year:2025, month:'', usd:500, cop:2044000, note:'Aporte grande'},
+  {id:20, year:2025, month:'', usd:50,  cop:213761,  note:''},
+  {id:21, year:2025, month:'', usd:150, cop:631773,  note:''},
+  {id:22, year:2025, month:'', usd:400, cop:1649980, note:''},
+  {id:23, year:2025, month:'', usd:450, cop:1856228, note:''},
+  {id:24, year:2025, month:'', usd:250, cop:1040450, note:''},
+  {id:25, year:2025, month:'', usd:50,  cop:203790,  note:''},
+  {id:26, year:2025, month:'', usd:85,  cop:341014,  note:''},
+  {id:27, year:2025, month:'', usd:80,  cop:319160,  note:''},
+  {id:28, year:2025, month:'', usd:100, cop:398950,  note:''},
+  {id:29, year:2025, month:'', usd:300, cop:1176452, note:''},
+  {id:30, year:2025, month:'', usd:453, cop:1776453, note:''},
+  {id:31, year:2025, month:'', usd:150, cop:588226,  note:''},
+  {id:32, year:2025, month:'', usd:50,  cop:199320,  note:''},
+  {id:33, year:2025, month:'', usd:100, cop:398950,  note:''},
+  {id:34, year:2025, month:'', usd:61,  cop:233252,  note:''},
+  {id:35, year:2025, month:'', usd:50,  cop:190723,  note:''},
+  {id:36, year:2026, month:'Ene', usd:62,  cop:236055, note:''},
+  {id:37, year:2026, month:'Ene', usd:105, cop:396089, note:''},
+  {id:38, year:2026, month:'Feb', usd:50,  cop:187016, note:''},
+  {id:39, year:2026, month:'Mar', usd:73,  cop:277869, note:''},
+  {id:40, year:2026, month:'Mar', usd:70,  cop:265225, note:''},
+  {id:41, year:2026, month:'Abr', usd:50,  cop:186243, note:''},
+  {id:42, year:2026, month:'Abr', usd:50,  cop:186700, note:''},
+];
+
+// ============================================================
+// ESTADO (persiste en localStorage)
+// ============================================================
+const STORAGE_KEY = 'portafolio_v1';
+
+function defaultState() {
+  return {
+    etoroVal: 5750,
+    trmNow:   3619.28,
+    trmFut:   4100,
+    fInv:     214400,
+    fAct:     218000,
+    divRate:  4,
+    transactions: BASE_TX,
+    lastUpdate: null
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    const saved = JSON.parse(raw);
+    const def = defaultState();
+    return { ...def, ...saved };
+  } catch { return defaultState(); }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+let state = loadState();
+
+// ============================================================
+// CÁLCULOS
+// ============================================================
+function calc() {
+  const tx  = state.transactions;
+  const tusd = tx.reduce((s,t) => s + t.usd, 0);
+  const tcop = tx.reduce((s,t) => s + t.cop, 0);
+  const ev   = state.etoroVal;
+  const trm  = state.trmNow;
+  const trmF = state.trmFut;
+  const dr   = state.divRate / 100;
+
+  const gainUSD  = ev - tusd;
+  const pctUSD   = (gainUSD / tusd) * 100;
+  const valCOP   = ev * trm;
+  const valCOPF  = ev * trmF;
+  const gainCOP  = valCOP - tcop;
+  const gainCOPF = valCOPF - tcop;
+  const pctCOP   = (gainCOP / tcop) * 100;
+  const avgTRM   = tcop / tusd;
+  const beTRM    = tcop / ev;
+
+  const fGain    = state.fAct - state.fInv;
+  const fPct     = (fGain / state.fInv) * 100;
+
+  const divAnn   = ev * dr;
+  const divMon   = divAnn / 12;
+  const divAnnC  = divAnn * trm;
+  const divMonC  = divAnnC / 12;
+  const divAnnCF = divAnn * trmF;
+
+  const totValCOP  = valCOP + state.fAct;
+  const totInvCOP  = tcop + state.fInv;
+  const totGainCOP = totValCOP - totInvCOP;
+
+  return {
+    tusd, tcop, ev, trm, trmF,
+    gainUSD, pctUSD,
+    valCOP, valCOPF, gainCOP, gainCOPF, pctCOP,
+    avgTRM, beTRM,
+    fGain, fPct,
+    divAnn, divMon, divAnnC, divMonC, divAnnCF,
+    totValCOP, totInvCOP, totGainCOP
+  };
+}
+
+// ============================================================
+// FORMATOS
+// ============================================================
+const fU  = v => '$' + v.toLocaleString('es-CO', {minimumFractionDigits:2, maximumFractionDigits:2});
+const fC  = v => '$' + Math.round(v).toLocaleString('es-CO');
+const fP  = v => (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+const fN  = v => (+v).toLocaleString('es-CO', {maximumFractionDigits:2});
+const fCM = v => '$' + (v/1000000).toFixed(3) + 'M';
+
+function colorClass(v, useRed = true) {
+  if (v > 0) return 'g';
+  if (v < 0 && useRed) return 'r';
+  return '';
+}
+function badgeClass(v) { return v >= 0 ? 'b-green' : 'b-red'; }
+
+// ============================================================
+// RENDER
+// ============================================================
+function render() {
+  const m = calc();
+  renderBanner(m);
+  renderKPI(m);
+  renderEtoro(m);
+  renderTRM(m);
+  renderFondo(m);
+  renderDividendos(m);
+  renderProj(m);
+  renderTable();
+  renderCharts(m);
+  document.getElementById('lblUpdate').textContent =
+    state.lastUpdate ? 'Actualizado: ' + new Date(state.lastUpdate).toLocaleDateString('es-CO') : 'Sin actualizar';
+}
+
+// ---- BANNER ----
+function renderBanner(m) {
+  let html = '';
+  if (m.gainCOP < 0) {
+    html += `<div class="banner warn">
+      ⚠ El portafolio en COP está en <strong>${fP(m.pctCOP)}</strong> porque el TRM actual (${fN(m.trm)}) es menor al TRM promedio de compra (${fN(m.avgTRM)}).
+      Break-even a TRM <strong>${fN(m.beTRM)}</strong>.
+    </div>`;
+  }
+  if (m.gainUSD > 0) {
+    html += `<div class="banner info">
+      ✅ En USD el portafolio está positivo: <strong>${fP(m.pctUSD)}</strong> · Ganancia ${fU(m.gainUSD)}.
+      A TRM futuro (${fN(m.trmF)}) la ganancia COP sería <strong>${fC(m.gainCOPF)}</strong>.
+    </div>`;
+  }
+  document.getElementById('bannerArea').innerHTML = html;
+}
+
+// ---- KPI CARDS ----
+function renderKPI(m) {
+  const cards = [
+    { label:'Portafolio USD', value: fU(m.ev), sub:`Invertido: ${fU(m.tusd)}`, badge: fP(m.pctUSD), bc: badgeClass(m.gainUSD), color:'c-blue' },
+    { label:'Valor COP (TRM actual)', value: fC(m.valCOP), sub:`TRM: ${fN(m.trm)}`, badge: fP(m.pctCOP), bc: badgeClass(m.gainCOP), color: m.gainCOP >= 0 ? 'c-green' : 'c-red' },
+    { label:'Ganancia USD', value: fU(m.gainUSD), sub:`Sobre ${fU(m.tusd)}`, badge: fP(m.pctUSD), bc: badgeClass(m.gainUSD), color: m.gainUSD >= 0 ? 'c-green' : 'c-red' },
+    { label:'Dividendo Anual', value: fU(m.divAnn), sub:`${fU(m.divMon)}/mes · ${state.divRate}% anual`, badge: fC(m.divAnnC) + ' COP', bc: 'b-yellow', color:'c-yellow' },
+    { label:'Valor a TRM Futuro', value: fC(m.valCOPF), sub:`TRM objetivo: ${fN(m.trmF)}`, badge: fC(m.gainCOPF) + ' ganancia', bc: badgeClass(m.gainCOPF), color:'c-purple' },
+    { label:'Break-even TRM', value: fN(m.beTRM), sub:'Para cubrir en COP', badge: m.trm >= m.beTRM ? '✓ Cubierto' : `Falta ${fN(m.beTRM - m.trm)} pts`, bc: m.trm >= m.beTRM ? 'b-green' : 'b-yellow', color: m.trm >= m.beTRM ? 'c-green' : 'c-yellow' },
+  ];
+  document.getElementById('kpiGrid').innerHTML = cards.map(c => `
+    <div class="kpi-card ${c.color}">
+      <div class="kpi-label">${c.label}</div>
+      <div class="kpi-value">${c.value}</div>
+      <div class="kpi-sub">${c.sub}</div>
+      <div class="kpi-badge ${c.bc}">${c.badge}</div>
+    </div>`).join('');
+}
+
+// ---- ETORO ----
+function renderEtoro(m) {
+  const t25 = state.transactions.filter(t => t.year === 2025).length;
+  const t26 = state.transactions.filter(t => t.year === 2026).length;
+  const rest = state.transactions.length - 42;
+  document.getElementById('cardEtoro').innerHTML = `
+    <div class="section-title">📈 eToro · Detalle</div>
+    <div class="info-row"><span class="info-label">Total USD invertido</span><span class="info-value">${fU(m.tusd)}</span></div>
+    <div class="info-row"><span class="info-label">Valor actual (USD)</span><span class="info-value b">${fU(m.ev)}</span></div>
+    <div class="info-row"><span class="info-label">Ganancia / Pérdida USD</span><span class="info-value ${colorClass(m.gainUSD)}">${fU(m.gainUSD)} (${fP(m.pctUSD)})</span></div>
+    <div class="info-row"><span class="info-label">Total COP invertido</span><span class="info-value">${fC(m.tcop)}</span></div>
+    <div class="info-row"><span class="info-label">Valor COP a TRM actual</span><span class="info-value">${fC(m.valCOP)}</span></div>
+    <div class="info-row"><span class="info-label">Ganancia / Pérdida COP</span><span class="info-value ${colorClass(m.gainCOP)}">${fC(m.gainCOP)} (${fP(m.pctCOP)})</span></div>
+    <div class="info-row"><span class="info-label">TRM promedio de compra</span><span class="info-value y">${fN(m.avgTRM)}</span></div>
+    <div class="info-row"><span class="info-label">N° aportes 2025</span><span class="info-value">${t25}</span></div>
+    <div class="info-row"><span class="info-label">N° aportes 2026</span><span class="info-value">${t26}${rest > 0 ? ' + ' + rest + ' nuevos' : ''}</span></div>
+    <div class="info-row"><span class="info-label">Total aportes</span><span class="info-value">${state.transactions.length}</span></div>`;
+}
+
+// ---- TRM ----
+function renderTRM(m) {
+  const scenarios = [3000, 3200, 3400, 3619, 3773, 3800, 4000, 4100, 4400, 4700, 5000];
+  const rows = scenarios.map(t => {
+    const val  = m.ev * t;
+    const gain = val - m.tcop;
+    const pct  = (gain / m.tcop * 100);
+    const isCur = Math.abs(t - m.trmNow) < 10 || t === 3619;
+    const isBE  = t === 3773;
+    const isFut = t === m.trmF;
+    const rowCls = isCur ? 'hl' : '';
+    const lbl = isCur ? ' ←actual' : isBE ? ' ←break-even' : isFut ? ' ←objetivo' : '';
+    return `<tr class="${rowCls}"><td>${fN(t)}${lbl}</td><td>${fC(val)}</td>
+      <td class="${colorClass(gain)}">${gain >= 0 ? '+' : ''}${fC(gain)}</td>
+      <td class="${colorClass(gain)}">${gain >= 0 ? '+' : ''}${pct.toFixed(1)}%</td></tr>`;
+  }).join('');
+  document.getElementById('cardTRM').innerHTML = `
+    <div class="section-title">💱 Análisis TRM · Escenarios</div>
+    <div class="info-row"><span class="info-label">TRM actual</span><span class="info-value b">${fN(m.trm)}</span></div>
+    <div class="info-row"><span class="info-label">TRM objetivo</span><span class="info-value p">${fN(m.trmF)}</span></div>
+    <div class="info-row"><span class="info-label">Break-even TRM</span><span class="info-value y">${fN(m.beTRM)}</span></div>
+    <div class="info-row"><span class="info-label">Distancia al break-even</span><span class="info-value ${colorClass(m.trm - m.beTRM)}">${fN(m.trm - m.beTRM)} pts</span></div>
+    <hr>
+    <table class="proj-table">
+      <thead><tr><th>TRM</th><th>Valor COP</th><th>Ganancia COP</th><th>%</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+// ---- FONDOTRES ----
+function renderFondo(m) {
+  const pct = (state.fAct / state.fInv * 100);
+  document.getElementById('cardFondo').innerHTML = `
+    <div class="section-title">🏦 Fondotres · Ahorro</div>
+    <div class="info-row"><span class="info-label">Total invertido</span><span class="info-value">${fC(state.fInv)}</span></div>
+    <div class="info-row"><span class="info-label">Valor actual</span><span class="info-value b">${fC(state.fAct)}</span></div>
+    <div class="info-row"><span class="info-label">Ganancia</span><span class="info-value ${colorClass(m.fGain)}">${fC(m.fGain)} (${fP(m.fPct)})</span></div>
+    <hr>
+    <div class="info-row"><span class="info-label">Portafolio total COP</span><span class="info-value">${fC(m.totValCOP)}</span></div>
+    <div class="info-row"><span class="info-label">Total invertido COP</span><span class="info-value">${fC(m.totInvCOP)}</span></div>
+    <div class="info-row"><span class="info-label">Resultado neto total</span><span class="info-value ${colorClass(m.totGainCOP)}">${fC(m.totGainCOP)}</span></div>
+    <div class="progress-wrap">
+      <div class="progress-label"><span>Fondotres rendimiento</span><span>${pct.toFixed(1)}%</span></div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${Math.min(pct-100+5,100)}%; background:var(--green);"></div></div>
+    </div>`;
+}
+
+// ---- DIVIDENDOS ----
+function renderDividendos(m) {
+  const dr = state.divRate / 100;
+  const years = [1, 2, 3, 5, 10];
+  const rows = years.map(y => {
+    const val = m.ev * Math.pow(1 + dr, y);
+    const d   = val * dr;
+    return `<div class="info-row">
+      <span class="info-label">Año ${y} (reinvirtiendo)</span>
+      <span class="info-value g">${fU(d)}/año · ${fU(d/12)}/mes</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('cardDiv').innerHTML = `
+    <div class="section-title">💰 Dividendos · ${state.divRate}% Anual Neto</div>
+    <div class="info-row"><span class="info-label">Dividendo mensual (USD)</span><span class="info-value g">${fU(m.divMon)}</span></div>
+    <div class="info-row"><span class="info-label">Dividendo anual (USD)</span><span class="info-value g">${fU(m.divAnn)}</span></div>
+    <div class="info-row"><span class="info-label">Dividendo mensual (COP · TRM actual)</span><span class="info-value g">${fC(m.divMonC)}</span></div>
+    <div class="info-row"><span class="info-label">Dividendo anual (COP · TRM actual)</span><span class="info-value g">${fC(m.divAnnC)}</span></div>
+    <div class="info-row"><span class="info-label">Dividendo anual (COP · TRM ${fN(m.trmF)})</span><span class="info-value p">${fC(m.divAnnCF)}</span></div>
+    <hr>
+    <div style="font-size:0.78rem; color:var(--text2); margin-bottom:0.5rem;">Proyección reinversión compuesta (sin nuevos aportes)</div>
+    ${rows}`;
+}
+
+// ---- PROYECCIONES ----
+function renderProj(m) {
+  const dr    = state.divRate / 100;
+  const monthlyAmounts = [50, 100, 150, 200, 300, 500];
+  const rows = monthlyAmounts.map(mo => {
+    const usd1y  = m.ev + mo * 12;
+    const div1y  = usd1y * dr;
+    const usd5y  = m.ev * Math.pow(1 + dr, 5) + mo * 12 * 5;
+    const div5y  = usd5y * dr;
+    const cop1yF = usd1y * m.trmF;
+    const isCur  = mo === 50;
+    return `<tr ${isCur ? 'class="hl"' : ''}>
+      <td>${fU(mo)}/mes</td>
+      <td>${fU(usd1y)}</td>
+      <td class="g">${fU(div1y)}/año · ${fU(div1y/12)}/mes</td>
+      <td>${fU(usd5y)}</td>
+      <td class="g">${fU(div5y)}/año</td>
+      <td>${fC(cop1yF)}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('cardProj').innerHTML = `
+    <div class="section-title">📊 Proyecciones · Escenarios de Ahorro Mensual</div>
+    <div style="overflow-x:auto;">
+    <table class="proj-table">
+      <thead><tr>
+        <th>Aporte/mes</th><th>Portafolio en 1 año</th>
+        <th>Dividendo 1 año (${state.divRate}%)</th>
+        <th>Portafolio en 5 años</th>
+        <th>Dividendo 5 años</th>
+        <th>Valor COP 1 año (TRM ${fN(m.trmF)})</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    </div>
+    <div style="margin-top:0.75rem; font-size:0.75rem; color:var(--text2)">
+      * Proyecciones estimadas. Asume reinversión de dividendos. Tasa fija ${state.divRate}% anual neto. No incluye volatilidad de mercado.
+    </div>`;
+}
+
+// ---- TABLA ----
+function renderTable() {
+  const tx = state.transactions;
+  document.getElementById('txCount').textContent = `${tx.length} aportes`;
+  let cumUSD = 0, cumCOP = 0;
+  document.getElementById('txBody').innerHTML = tx.map((t, i) => {
+    cumUSD += t.usd; cumCOP += t.cop;
+    const trm  = t.usd > 0 ? Math.round(t.cop / t.usd) : 0;
+    const yTag = `<span class="tag tag-${t.year}">${t.year}</span>`;
+    return `<tr>
+      <td>${i+1}</td><td>${yTag}</td>
+      <td>${t.month || '—'}</td>
+      <td>${fU(t.usd)}</td>
+      <td>${fC(t.cop)}</td>
+      <td>${fN(trm)}</td>
+      <td>${fU(cumUSD)}</td>
+      <td>${fCM(cumCOP)}</td>
+      <td style="color:var(--text2)">${t.note || ''}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ============================================================
+// CHARTS
+// ============================================================
+let cGrowth, cCompo, cAportes, cDiv;
+
+function renderCharts(m) {
+  const tx = state.transactions;
+  Chart.defaults.color = '#8b949e';
+
+  // 1. Growth chart
+  const labels  = tx.map((_, i) => `#${i+1}`);
+  let cU = 0, cC = 0;
+  const cumU = tx.map(t => { cU += t.usd; return cU; });
+  const cumC = tx.map(t => { cC += t.cop; return +(cC/1000000).toFixed(3); });
+
+  if (cGrowth) cGrowth.destroy();
+  cGrowth = new Chart(document.getElementById('chartGrowth'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label:'USD Acumulado', data: cumU, borderColor:'#58a6ff', backgroundColor:'rgba(88,166,255,0.08)', fill:true, tension:0.35, pointRadius:2, yAxisID:'yU' },
+        { label:'COP Acum. (Millones)', data: cumC, borderColor:'#3fb950', backgroundColor:'rgba(63,185,80,0.08)', fill:true, tension:0.35, pointRadius:2, yAxisID:'yC' }
+      ]
+    },
+    options: {
+      responsive:true, interaction:{ mode:'index', intersect:false },
+      plugins: { legend:{ labels:{ font:{size:11} } },
+        tooltip:{ callbacks:{ label: ctx => ctx.datasetIndex === 0 ? ` $${ctx.parsed.y.toFixed(0)} USD` : ` $${ctx.parsed.y.toFixed(2)}M COP` } } },
+      scales: {
+        x: { ticks:{ maxTicksLimit:10, font:{size:10} }, grid:{ color:'rgba(48,54,61,0.4)' } },
+        yU: { position:'left', ticks:{ color:'#58a6ff', font:{size:10} }, grid:{ color:'rgba(48,54,61,0.4)' } },
+        yC: { position:'right', ticks:{ color:'#3fb950', font:{size:10}, callback: v => v+'M' }, grid:{ display:false } }
+      }
+    }
+  });
+
+  // 2. Composition donut
+  if (cCompo) cCompo.destroy();
+  cCompo = new Chart(document.getElementById('chartCompo'), {
+    type: 'doughnut',
+    data: {
+      labels: ['eToro USD (equiv. COP)', 'Fondotres'],
+      datasets: [{ data:[m.valCOP, state.fAct], backgroundColor:['#58a6ff','#3fb950'], borderColor:'#161b22', borderWidth:3 }]
+    },
+    options: {
+      responsive:true,
+      plugins: { legend:{ labels:{ font:{size:11} } },
+        tooltip:{ callbacks:{ label: ctx => ` ${fC(ctx.parsed)} (${(ctx.parsed/(m.valCOP+state.fAct)*100).toFixed(1)}%)` } } }
+    }
+  });
+
+  // 3. Aportes bar (USD por aporte)
+  if (cAportes) cAportes.destroy();
+  cAportes = new Chart(document.getElementById('chartAportes'), {
+    type: 'bar',
+    data: {
+      labels: tx.map((_, i) => `${i+1}`),
+      datasets: [{
+        label:'USD por aporte',
+        data: tx.map(t => t.usd),
+        backgroundColor: tx.map(t => t.year === 2025 ? 'rgba(88,166,255,0.7)' : 'rgba(63,185,80,0.7)'),
+        borderRadius: 3
+      }]
+    },
+    options: {
+      responsive:true,
+      plugins: { legend:{ labels:{ font:{size:11}, generateLabels: () => [
+        { text:'2025', fillStyle:'rgba(88,166,255,0.7)', strokeStyle:'transparent', lineWidth:0 },
+        { text:'2026+', fillStyle:'rgba(63,185,80,0.7)', strokeStyle:'transparent', lineWidth:0 }
+      ] } },
+        tooltip:{ callbacks:{ label: ctx => ` $${ctx.parsed.y} USD` } } },
+      scales: {
+        x: { ticks:{ maxTicksLimit:15, font:{size:9} }, grid:{ color:'rgba(48,54,61,0.4)' } },
+        y: { ticks:{ font:{size:10} }, grid:{ color:'rgba(48,54,61,0.4)' } }
+      }
+    }
+  });
+
+  // 4. Dividendos proyección bar
+  const dr = state.divRate / 100;
+  const divYears = [1,2,3,4,5,6,7,8,9,10];
+  const divData  = divYears.map(y => +(m.ev * Math.pow(1+dr, y) * dr).toFixed(2));
+  const divDataC = divYears.map(y => +(m.ev * Math.pow(1+dr, y) * dr * m.trmF / 1000000).toFixed(3));
+
+  if (cDiv) cDiv.destroy();
+  cDiv = new Chart(document.getElementById('chartDiv'), {
+    type: 'bar',
+    data: {
+      labels: divYears.map(y => `Año ${y}`),
+      datasets: [
+        { label:'Dividendo USD/año', data: divData, backgroundColor:'rgba(227,179,65,0.7)', borderRadius:3, yAxisID:'yU2' },
+        { label:'Div. COP (Millones, TRM obj.)', data: divDataC, backgroundColor:'rgba(188,140,255,0.7)', borderRadius:3, yAxisID:'yC2' }
+      ]
+    },
+    options: {
+      responsive:true, interaction:{ mode:'index', intersect:false },
+      plugins: { legend:{ labels:{ font:{size:11} } } },
+      scales: {
+        x: { ticks:{ font:{size:10} }, grid:{ color:'rgba(48,54,61,0.4)' } },
+        yU2: { position:'left', ticks:{ color:'#e3b341', font:{size:10} }, grid:{ color:'rgba(48,54,61,0.4)' } },
+        yC2: { position:'right', ticks:{ color:'#bc8cff', font:{size:10}, callback: v => v+'M' }, grid:{ display:false } }
+      }
+    }
+  });
+}
+
+// ============================================================
+// MODALS
+// ============================================================
+function openSettings() {
+  document.getElementById('s_etoro').value  = state.etoroVal;
+  document.getElementById('s_trmNow').value = state.trmNow;
+  document.getElementById('s_trmFut').value = state.trmFut;
+  document.getElementById('s_fInv').value   = state.fInv;
+  document.getElementById('s_fAct').value   = state.fAct;
+  document.getElementById('s_div').value    = state.divRate;
+  document.getElementById('modalSettings').style.display = 'flex';
+}
+
+function openAdd() {
+  document.getElementById('a_trm').value = Math.round(state.trmNow);
+  document.getElementById('a_cop').value = '';
+  document.getElementById('a_usd').value = '';
+  document.getElementById('a_note').value = '';
+  document.getElementById('modalAdd').style.display = 'flex';
+}
+
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+function saveSettings() {
+  const ev  = parseFloat(document.getElementById('s_etoro').value);
+  const tn  = parseFloat(document.getElementById('s_trmNow').value);
+  const tf  = parseFloat(document.getElementById('s_trmFut').value);
+  const fi  = parseFloat(document.getElementById('s_fInv').value);
+  const fa  = parseFloat(document.getElementById('s_fAct').value);
+  const dr  = parseFloat(document.getElementById('s_div').value);
+  if (ev > 0) state.etoroVal = ev;
+  if (tn > 0) state.trmNow   = tn;
+  if (tf > 0) state.trmFut   = tf;
+  if (fi > 0) state.fInv     = fi;
+  if (fa > 0) state.fAct     = fa;
+  if (dr > 0) state.divRate  = dr;
+  state.lastUpdate = new Date().toISOString();
+  saveState(); closeModal('modalSettings'); render();
+}
+
+function calcCOPAuto() {
+  const usd = parseFloat(document.getElementById('a_usd').value);
+  const trm = parseFloat(document.getElementById('a_trm').value) || state.trmNow;
+  if (usd > 0 && trm > 0) document.getElementById('a_cop').placeholder = `Auto: ${Math.round(usd * trm).toLocaleString('es-CO')}`;
+}
+
+function saveAporte() {
+  const usd  = parseFloat(document.getElementById('a_usd').value);
+  const trm  = parseFloat(document.getElementById('a_trm').value) || state.trmNow;
+  const copM = parseFloat(document.getElementById('a_cop').value);
+  const cop  = copM > 0 ? copM : Math.round(usd * trm);
+  const year = parseInt(document.getElementById('a_year').value);
+  const month = document.getElementById('a_month').value;
+  const note  = document.getElementById('a_note').value.trim();
+  if (!usd || usd <= 0) { alert('Ingresa un valor USD válido'); return; }
+  state.transactions = [...state.transactions, { id: Date.now(), year, month, usd, cop, note }];
+  state.lastUpdate = new Date().toISOString();
+  saveState(); closeModal('modalAdd'); render();
+}
+
+// ============================================================
+// EXPORT CSV
+// ============================================================
+function exportCSV() {
+  const tx = state.transactions;
+  const header = ['#','Año','Mes','USD','COP','TRM','USD_Acum','COP_Acum','Nota'];
+  let cU = 0, cC = 0;
+  const rows = tx.map((t, i) => {
+    cU += t.usd; cC += t.cop;
+    const trm = t.usd > 0 ? Math.round(t.cop / t.usd) : 0;
+    return [i+1, t.year, t.month||'', t.usd, t.cop, trm, cU.toFixed(2), cC, `"${t.note||''}"`];
+  });
+  const csv = [header, ...rows].map(r => r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
+  a.download = `portafolio_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+// ============================================================
+// INIT
+// ============================================================
+render();
+</script>
+</body>
+</html>
