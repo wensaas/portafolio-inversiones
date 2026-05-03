@@ -282,18 +282,24 @@ hr{border:none;border-top:1px solid var(--border);margin:1rem 0;}
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label class="form-label">Crecimiento anual post-2028 (%)</label>
-        <input type="number" class="form-control" id="s_growthRate" step="1" min="0">
-        <div class="form-hint">10% anual sobre cada cuota</div>
+        <label class="form-label">Año target (máx. en ese año)</label>
+        <input type="number" class="form-control" id="s_tgtYr" step="1" min="2028">
       </div>
       <div class="form-group">
-        <label class="form-label">Tope mensual (USD)</label>
-        <input type="number" class="form-control" id="s_moCap" step="50">
+        <label class="form-label">Crecimiento post-target (%/año)</label>
+        <input type="number" class="form-control" id="s_pgr" step="1" min="0">
+        <div class="form-hint">Sin tope · dividendos 100% reinvertidos</div>
       </div>
     </div>
-    <div class="form-group">
-      <label class="form-label">Tope semestral (USD)</label>
-      <input type="number" class="form-control" id="s_saCap" step="100">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Target mensual (USD)</label>
+        <input type="number" class="form-control" id="s_moTgt" step="50">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Target semestral (USD)</label>
+        <input type="number" class="form-control" id="s_saTgt" step="100">
+      </div>
     </div>
     <hr>
     <div style="font-size:.8rem;color:var(--text2);margin-bottom:.8rem;">Actualizar posiciones (P/L USD por activo)</div>
@@ -415,7 +421,7 @@ const BASE_ASSETS = [
 // ============================================================
 // ESTADO
 // ============================================================
-const KEY = 'portafolio_v4';
+const KEY = 'portafolio_v5';
 
 function defaultState() {
   return {
@@ -427,12 +433,13 @@ function defaultState() {
     fInv:             214400,   // Fondo Trii · invertido COP
     fAct:             218000,   // Fondo Trii · valor actual COP
     divRate:          4,        // % anual neto
-    monthlyContrib:    50,    // aporte mensual USD
-    semiAnnualContrib: 500,   // aporte semestral USD
-    contribMultiplier: 5,     // multiplicador desde 2028
-    contribGrowthRate: 10,    // % crecimiento anual post-2028
-    monthlyContribCap: 1000,  // tope mensual USD
-    semiAnnualContribCap: 3000, // tope semestral USD
+    monthlyContrib:    50,    // aporte mensual USD (base)
+    semiAnnualContrib: 500,   // aporte semestral USD (base)
+    contribMultiplier: 5,     // ×5 en 2028
+    targetYear:        2030,  // año donde se alcanzan los targets
+    monthlyTarget:     1000,  // target mensual en 2030
+    semiAnnualTarget:  3000,  // target semestral en 2030
+    postGrowthRate:    5,     // % crecimiento anual post-targetYear (sin tope)
     transactions: BASE_TX,
     assets:       BASE_ASSETS,
     lastUpdate:   null
@@ -665,47 +672,55 @@ function renderFondo(m) {
 
 // ---- HELPER: proyección año a año con plan de aportes ----
 function buildProjection(baseVal, trm, trmF) {
-  const dr      = state.divRate / 100;
-  const mo      = state.monthlyContrib;
-  const sa      = state.semiAnnualContrib;
-  const mult    = state.contribMultiplier;
-  const growth  = state.contribGrowthRate / 100;
-  const moCap   = state.monthlyContribCap;
-  const saCap   = state.semiAnnualContribCap;
-  const rows    = [];
-  let v = baseVal;
+  const dr       = state.divRate / 100;
+  const mo       = state.monthlyContrib;
+  const sa       = state.semiAnnualContrib;
+  const mult     = state.contribMultiplier;
+  const tgtYr    = state.targetYear;
+  const moTgt    = state.monthlyTarget;
+  const saTgt    = state.semiAnnualTarget;
+  const pgr      = state.postGrowthRate / 100;
+  const rows     = [];
+  let v          = baseVal;
   let totalDeposited = 0;
-  let curMo = mo;
-  let curSa = sa;
+  let curMo      = mo;
+  let curSa      = sa;
 
-  for (let yr = CUR_YEAR; yr <= CUR_YEAR + 19; yr++) {
-    if (yr === 2028) {
-      // Aplicar multiplicador ×5
-      curMo = Math.min(mo * mult, moCap);
-      curSa = Math.min(sa * mult, saCap);
-    } else if (yr > 2028) {
-      // Crecer 10% anual con tope
-      curMo = Math.min(parseFloat((curMo * (1 + growth)).toFixed(2)), moCap);
-      curSa = Math.min(parseFloat((curSa * (1 + growth)).toFixed(2)), saCap);
+  for (let yr = CUR_YEAR; yr <= CUR_YEAR + 24; yr++) {
+    if (yr < 2028) {
+      curMo = mo;
+      curSa = sa;
+    } else if (yr === 2028) {
+      curMo = mo * mult;   // $50×5 = $250
+      curSa = sa * mult;   // $500×5 = $2,500
+    } else if (yr > 2028 && yr < tgtYr) {
+      // Rampa lineal desde el valor ×5 hasta el target
+      const steps = tgtYr - 2028;
+      const stepN = yr - 2028;
+      curMo = Math.round(mo * mult + (moTgt - mo * mult) * stepN / steps);
+      curSa = Math.round(sa * mult + (saTgt - sa * mult) * stepN / steps);
+    } else if (yr === tgtYr) {
+      curMo = moTgt;   // $1,000
+      curSa = saTgt;   // $3,000
+    } else {
+      // Crecimiento 5% anual sin tope — dividendos 100% reinvertidos
+      curMo = parseFloat((curMo * (1 + pgr)).toFixed(2));
+      curSa = parseFloat((curSa * (1 + pgr)).toFixed(2));
     }
 
-    const contrib = curMo * 12 + curSa * 2;
-    totalDeposited += contrib;
-    const divEarned = (v + contrib / 2) * dr;
-    v = v + contrib + divEarned;
+    const contrib    = curMo * 12 + curSa * 2;
+    totalDeposited  += contrib;
+    // Dividendos calculados sobre saldo inicial + mitad de aportes del año
+    const divEarned  = (v + contrib / 2) * dr;
+    v = v + contrib + divEarned;   // 100% dividendos reinvertidos
 
     rows.push({
-      year: yr,
-      monthly: curMo,
-      semiAnn: curSa,
-      moCapped: curMo >= moCap,
-      saCapped: curSa >= saCap,
-      contrib,
-      totalDeposited,
-      portfolio: v,
-      divAnn: v * dr,
-      divMon: v * dr / 12,
-      valueCOP: v * trmF
+      year: yr, monthly: curMo, semiAnn: curSa,
+      contrib, totalDeposited,
+      portfolio: v, divAnn: v * dr, divMon: v * dr / 12, valueCOP: v * trmF,
+      isRamp:   yr > 2028 && yr < tgtYr,
+      isTarget: yr === tgtYr,
+      isPost:   yr > tgtYr
     });
   }
   return rows;
@@ -714,11 +729,13 @@ function buildProjection(baseVal, trm, trmF) {
 // ---- DIVIDENDOS ----
 function renderDividendos(m) {
   const proj  = buildProjection(m.ev - state.cash, m.trm, m.trmF);
-  // Hitos: año 1, 2, al ×5 (2028), cap semestral (2030), cap mensual, año 20
-  const hitoYears = [CUR_YEAR, CUR_YEAR+1, 2028, 2030, 2042, CUR_YEAR+19];
-  const hitos = hitoYears.map(y => proj.find(r => r.year === y)).filter(Boolean);
+  // Hitos clave: hoy, ×5, target, +5, +10, +15, año 25
+  const hitoYears = [CUR_YEAR, 2028, state.targetYear, 2035, 2040, 2045, CUR_YEAR+24];
+  const hitos = [...new Set(hitoYears)].map(y => proj.find(r => r.year === y)).filter(Boolean);
   const rows  = hitos.map(r => {
-    const tag = r.year === 2028 ? ' 🚀×5' : r.moCapped && r.saCapped ? ' ✓ tope' : r.saCapped ? ' (semi cap)' : '';
+    const tag = r.year === 2028 ? ' 🚀×5'
+              : r.isTarget      ? ' 🎯 target'
+              : '';
     return `<div class="info-row">
       <span class="info-label">${r.year}${tag}</span>
       <span class="info-value g">${fU(r.divAnn)}/año · ${fU(r.divMon)}/mes</span>
@@ -744,21 +761,19 @@ function renderProj(m) {
   const mo   = state.monthlyContrib;
   const sa   = state.semiAnnualContrib;
   const mult = state.contribMultiplier;
-  const gr   = state.contribGrowthRate;
-  const moCap = state.monthlyContribCap;
-  const saCap = state.semiAnnualContribCap;
+  const pgr  = state.postGrowthRate;
+  const tgtYr = state.targetYear;
 
   const rows = proj.map(r => {
     let rowBg = '';
     let label = String(r.year);
-    if (r.year === 2028)          { rowBg = ' style="background:rgba(188,140,255,.08)"'; label += ' 🚀'; }
-    else if (r.moCapped && r.saCapped) { rowBg = ' style="background:rgba(63,185,80,.06)"'; }
-    const moStr = fU(r.monthly) + (r.moCapped ? ' 🔒' : '');
-    const saStr = fU(r.semiAnn) + (r.saCapped ? ' 🔒' : '');
+    if (r.year === 2028)    { rowBg = ' style="background:rgba(188,140,255,.08)"'; label += ' 🚀'; }
+    else if (r.isTarget)    { rowBg = ' style="background:rgba(63,185,80,.08)"';   label += ' 🎯'; }
+    else if (r.isRamp)      { rowBg = ' style="background:rgba(227,179,65,.05)"'; }
     return `<tr${rowBg}>
       <td><strong>${label}</strong></td>
-      <td>${moStr}/mes</td>
-      <td>${saStr}×2</td>
+      <td>${fU(r.monthly)}/mes</td>
+      <td>${fU(r.semiAnn)}×2</td>
       <td class="y">${fU(r.contrib)}/año</td>
       <td>${fU(r.totalDeposited)}</td>
       <td class="b">${fU(r.portfolio)}</td>
@@ -768,15 +783,17 @@ function renderProj(m) {
     </tr>`;
   }).join('');
 
-  const last = proj[proj.length - 1];
-  const y2030 = proj.find(r => r.year === 2030);
-  const y2043 = proj.find(r => r.year === 2043);
+  const last  = proj[proj.length - 1];
+  const yTgt  = proj.find(r => r.year === tgtYr);
+  const y2040 = proj.find(r => r.year === 2040);
+  const y2050 = proj.find(r => r.year === 2050);
   document.getElementById('cardProj').innerHTML = `
-    <div class="section-title">📊 Proyección 20 Años · Plan de Aportes</div>
-    <div style="font-size:.8rem;color:var(--text2);margin-bottom:.9rem;line-height:1.7">
-      <strong>2026–2027:</strong> $${mo}/mes + $${sa}×2/año = $${mo*12+sa*2}/año &nbsp;|&nbsp;
-      <strong>2028 ×${mult}:</strong> $${mo*mult}/mes + $${sa*mult}×2 = $${(mo*mult)*12+(sa*mult)*2}/año &nbsp;|&nbsp;
-      <strong>2029+ +${gr}%/año</strong> hasta $${moCap}/mes 🔒 y $${saCap}/semi 🔒
+    <div class="section-title">📊 Proyección 25 Años · Plan de Aportes</div>
+    <div style="font-size:.8rem;color:var(--text2);margin-bottom:.9rem;line-height:1.8">
+      <strong>2026–2027:</strong> $${mo}/mes + $${sa}×2 = $${mo*12+sa*2}/año &nbsp;·&nbsp;
+      <strong>2028 🚀×${mult}:</strong> $${mo*mult}/mes + $${sa*mult}×2 = $${(mo*mult)*12+(sa*mult)*2}/año &nbsp;·&nbsp;
+      <strong>${tgtYr} 🎯:</strong> $${state.monthlyTarget}/mes + $${state.semiAnnualTarget}×2 = $${state.monthlyTarget*12+state.semiAnnualTarget*2}/año &nbsp;·&nbsp;
+      <strong>Post-${tgtYr}:</strong> +${pgr}%/año <em>sin tope</em> · 100% dividendos reinvertidos
     </div>
     <div style="overflow-x:auto;">
     <table class="proj-table">
@@ -789,15 +806,15 @@ function renderProj(m) {
       <tbody>${rows}</tbody>
     </table></div>
     <div style="margin-top:.9rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:.75rem;">
-      ${y2030 ? `<div style="background:var(--card2);border-radius:6px;padding:.75rem;">
-        <div style="font-size:.7rem;color:var(--text2);margin-bottom:.3rem;">SEMESTRAL TOPE (2030)</div>
-        <div style="font-size:1.1rem;font-weight:700;color:var(--yellow)">${fU(y2030.divMon)}/mes</div>
-        <div style="font-size:.74rem;color:var(--text2)">Portafolio: ${fU(y2030.portfolio)}</div>
+      ${yTgt ? `<div style="background:var(--card2);border-radius:6px;padding:.75rem;">
+        <div style="font-size:.7rem;color:var(--text2);margin-bottom:.3rem;">🎯 TARGET ${tgtYr}</div>
+        <div style="font-size:1.1rem;font-weight:700;color:var(--green)">${fU(yTgt.divMon)}/mes</div>
+        <div style="font-size:.74rem;color:var(--text2)">$${state.monthlyTarget}/mes · Portafolio: ${fU(yTgt.portfolio)}</div>
       </div>` : ''}
-      ${y2043 ? `<div style="background:var(--card2);border-radius:6px;padding:.75rem;">
-        <div style="font-size:.7rem;color:var(--text2);margin-bottom:.3rem;">AMBOS TOPES (2043)</div>
-        <div style="font-size:1.1rem;font-weight:700;color:var(--teal)">${fU(y2043.divMon)}/mes</div>
-        <div style="font-size:.74rem;color:var(--text2)">Portafolio: ${fU(y2043.portfolio)}</div>
+      ${y2040 ? `<div style="background:var(--card2);border-radius:6px;padding:.75rem;">
+        <div style="font-size:.7rem;color:var(--text2);margin-bottom:.3rem;">📈 2040</div>
+        <div style="font-size:1.1rem;font-weight:700;color:var(--teal)">${fU(y2040.divMon)}/mes</div>
+        <div style="font-size:.74rem;color:var(--text2)">Portafolio: ${fU(y2040.portfolio)}</div>
       </div>` : ''}
       <div style="background:var(--card2);border-radius:6px;padding:.75rem;">
         <div style="font-size:.7rem;color:var(--text2);margin-bottom:.3rem;">PORTAFOLIO EN ${last.year}</div>
@@ -966,9 +983,10 @@ function openSettings() {
   document.getElementById('s_monthly').value    = state.monthlyContrib;
   document.getElementById('s_semiAnn').value    = state.semiAnnualContrib;
   document.getElementById('s_mult').value       = state.contribMultiplier;
-  document.getElementById('s_growthRate').value = state.contribGrowthRate;
-  document.getElementById('s_moCap').value      = state.monthlyContribCap;
-  document.getElementById('s_saCap').value      = state.semiAnnualContribCap;
+  document.getElementById('s_tgtYr').value  = state.targetYear;
+  document.getElementById('s_pgr').value    = state.postGrowthRate;
+  document.getElementById('s_moTgt').value  = state.monthlyTarget;
+  document.getElementById('s_saTgt').value  = state.semiAnnualTarget;
 
   // Inputs para actualizar P/L de cada activo
   document.getElementById('assetInputs').innerHTML = state.assets.map((a,i)=>`
@@ -1010,9 +1028,10 @@ function saveSettings() {
   if(v('s_monthly')>0)    state.monthlyContrib      = v('s_monthly');
   if(v('s_semiAnn')>0)   state.semiAnnualContrib   = v('s_semiAnn');
   if(v('s_mult')>=1)     state.contribMultiplier   = v('s_mult');
-  if(v('s_growthRate')>=0) state.contribGrowthRate = v('s_growthRate');
-  if(v('s_moCap')>0)     state.monthlyContribCap   = v('s_moCap');
-  if(v('s_saCap')>0)     state.semiAnnualContribCap= v('s_saCap');
+  if(v('s_tgtYr')>=2028)  state.targetYear       = v('s_tgtYr');
+  if(v('s_pgr')>=0)       state.postGrowthRate   = v('s_pgr');
+  if(v('s_moTgt')>0)      state.monthlyTarget    = v('s_moTgt');
+  if(v('s_saTgt')>0)      state.semiAnnualTarget = v('s_saTgt');
 
   // Actualizar activos
   state.assets = state.assets.map((a,i) => {
