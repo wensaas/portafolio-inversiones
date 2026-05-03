@@ -426,13 +426,16 @@ function calc() {
   const trmF  = state.trmFut;
   const dr    = state.divRate / 100;
 
-  // P/L basados en eToro "Total Invested"
-  const plUSD   = ev - ei - state.cash; // posiciones solamente
-  const plPctE  = ((ev - state.cash - ei) / ei) * 100;
+  // Dividendos ya reinvertidos (diferencia entre cost basis eToro y depósitos reales)
+  const divReinv = ei - tusd;
 
-  // P/L basados en depósitos reales
-  const plDep   = ev - tusd;
-  const plPctD  = (plDep / tusd) * 100;
+  // P/L real: sobre lo que el usuario depositó de su bolsillo
+  const plDep  = ev - tusd;
+  const plPctD = (plDep / tusd) * 100;
+
+  // P/L sobre cost basis eToro (incluye dividendos reinvertidos como "costo")
+  const plUSD  = ev - ei - state.cash;
+  const plPctE = ((ev - state.cash - ei) / ei) * 100;
 
   const valCOP  = (ev - state.cash) * trm;  // solo posiciones
   const valCOPF = (ev - state.cash) * trmF;
@@ -462,7 +465,7 @@ function calc() {
 
   return {
     tusd, tcop, ev, ei, trm, trmF,
-    plUSD, plPctE, plDep, plPctD,
+    divReinv, plDep, plPctD, plUSD, plPctE,
     valCOP, valCOPF, gainCOP, gainCOPF, pctCOP,
     avgTRM, beTRM,
     fGain, fPct,
@@ -506,19 +509,19 @@ function renderBanner(m) {
   let h = '';
   if (m.gainCOP < 0)
     h += `<div class="banner warn">⚠ En COP el portafolio está en <strong>${fP(m.pctCOP)}</strong> porque el TRM actual (${fN(m.trm)}) está por debajo del TRM promedio de compra (${fN(m.avgTRM)}). Break-even a TRM <strong>${fN(m.beTRM)}</strong>.</div>`;
-  h += `<div class="banner ok">✅ En USD: Depósitos $${fN(m.tusd)} → Valor <strong>${fU(m.ev)}</strong> · Ganancia <strong>${fU(m.plDep)} (${fP(m.plPctD)})</strong> sobre depósitos. A TRM ${fN(m.trmF)}: ganancia COP sería <strong>${fC(m.gainCOPF)}</strong>.</div>`;
+  h += `<div class="banner ok">✅ Sobre tus depósitos reales (${fU(m.tusd)}): ganancia <strong>${fU(m.plDep)} (+${fP(m.plPctD)})</strong> · Dividendos reinvertidos hasta hoy: <strong>${fU(m.divReinv)}</strong> · A TRM ${fN(m.trmF)}: ganancia COP sería <strong>${fC(m.gainCOPF)}</strong>.</div>`;
   document.getElementById('bannerArea').innerHTML = h;
 }
 
 // ---- KPI ----
 function renderKPI(m) {
   const cards = [
-    {label:'Portfolio Value',   value:fU(m.ev),        sub:`Cash: ${fU(state.cash)} · Posic: ${fU(m.ev-state.cash)}`, badge:fP(m.plPctE),     bclass:bc(m.plUSD),  color:'c-blue'},
-    {label:'Ganancia USD (pos)',value:fU(m.plUSD),      sub:`P/L eToro sobre ${fU(m.ei)}`,                              badge:fP(m.plPctE),     bclass:bc(m.plUSD),  color:m.plUSD>=0?'c-green':'c-red'},
-    {label:'Valor COP actual',  value:fC(m.valCOP),     sub:`TRM: ${fN(m.trm)}`,                                        badge:fP(m.pctCOP),     bclass:bc(m.gainCOP),color:m.gainCOP>=0?'c-green':'c-red'},
-    {label:'Dividendo Anual',   value:fU(m.divAnn),     sub:`${fU(m.divMon)}/mes · ${state.divRate}% neto`,             badge:fC(m.divAnnC)+' COP/año',bclass:'b-y', color:'c-yellow'},
-    {label:'Valor TRM Futuro',  value:fC(m.valCOPF),    sub:`TRM objetivo: ${fN(m.trmF)}`,                              badge:fC(m.gainCOPF)+' ganancia',bclass:bc(m.gainCOPF),color:'c-purple'},
-    {label:'Break-even TRM',    value:fN(m.beTRM),      sub:'COP/USD para cubrir depósitos',                            badge:m.trm>=m.beTRM?'✓ Cubierto':`Falta ${fN(m.beTRM-m.trm)} pts`,bclass:m.trm>=m.beTRM?'b-g':'b-y',color:m.trm>=m.beTRM?'c-green':'c-yellow'},
+    {label:'Portfolio Value',        value:fU(m.ev),       sub:`Posiciones: ${fU(m.ev-state.cash)} · Cash: ${fU(state.cash)}`,  badge:fP(m.plPctD)+' real',      bclass:bc(m.plDep),  color:'c-blue'},
+    {label:'Ganancia sobre depósitos',value:fU(m.plDep),   sub:`Tus ${fU(m.tusd)} → ${fU(m.ev)} hoy`,                          badge:fP(m.plPctD),              bclass:bc(m.plDep),  color:m.plDep>=0?'c-green':'c-red'},
+    {label:'Valor COP actual',        value:fC(m.valCOP),  sub:`TRM: ${fN(m.trm)}`,                                             badge:fP(m.pctCOP),              bclass:bc(m.gainCOP),color:m.gainCOP>=0?'c-green':'c-red'},
+    {label:'Dividendo Anual',         value:fU(m.divAnn),  sub:`${fU(m.divMon)}/mes · ${state.divRate}% neto`,                  badge:fC(m.divAnnC)+' COP/año',  bclass:'b-y',        color:'c-yellow'},
+    {label:'Valor TRM Futuro',        value:fC(m.valCOPF), sub:`TRM objetivo: ${fN(m.trmF)}`,                                   badge:fC(m.gainCOPF)+' ganancia',bclass:bc(m.gainCOPF),color:'c-purple'},
+    {label:'Div. Reinvertidos',       value:fU(m.divReinv),sub:`Acumulados desde inicio`,                                       badge:`${fU(m.ei)} cost basis`,  bclass:'b-b',        color:'c-teal'},
   ];
   document.getElementById('kpiGrid').innerHTML = cards.map(c=>`
     <div class="kpi-card ${c.color}">
@@ -558,16 +561,17 @@ function renderEtoro(m) {
   const t26n = state.transactions.length - 42;
   document.getElementById('cardEtoro').innerHTML = `
     <div class="section-title">📈 eToro · Resumen</div>
-    <div class="info-row"><span class="info-label">Portfolio Value (total)</span><span class="info-value b">${fU(m.ev)}</span></div>
-    <div class="info-row"><span class="info-label">Total Invested (eToro)</span><span class="info-value">${fU(m.ei)}</span></div>
+    <div class="info-row"><span class="info-label">Mis depósitos reales</span><span class="info-value">${fU(m.tusd)}</span></div>
+    <div class="info-row"><span class="info-label">+ Dividendos reinvertidos</span><span class="info-value t">+ ${fU(m.divReinv)}</span></div>
+    <div class="info-row"><span class="info-label">= Cost basis eToro</span><span class="info-value">${fU(m.ei)}</span></div>
     <div class="info-row"><span class="info-label">Cash disponible</span><span class="info-value">${fU(state.cash)}</span></div>
-    <div class="info-row"><span class="info-label">P/L sobre posiciones</span><span class="info-value ${clr(m.plUSD)}">${fU(m.plUSD)} (${fP(m.plPctE)})</span></div>
+    <div class="info-row"><span class="info-label">Portfolio Value total</span><span class="info-value b">${fU(m.ev)}</span></div>
     <hr>
-    <div class="info-row"><span class="info-label">Total depósitos USD</span><span class="info-value">${fU(m.tusd)}</span></div>
-    <div class="info-row"><span class="info-label">P/L sobre depósitos</span><span class="info-value ${clr(m.plDep)}">${fU(m.plDep)} (${fP(m.plPctD)})</span></div>
+    <div class="info-row"><span class="info-label">Ganancia sobre mis depósitos</span><span class="info-value ${clr(m.plDep)}">${fU(m.plDep)} (${fP(m.plPctD)})</span></div>
+    <div class="info-row"><span class="info-label">P/L eToro (sobre cost basis)</span><span class="info-value ${clr(m.plUSD)}">${fU(m.plUSD)} (${fP(m.plPctE)})</span></div>
     <div class="info-row"><span class="info-label">Total COP depositado</span><span class="info-value">${fC(m.tcop)}</span></div>
     <div class="info-row"><span class="info-label">Valor COP (TRM actual)</span><span class="info-value">${fC(m.valCOP)}</span></div>
-    <div class="info-row"><span class="info-label">Resultado COP</span><span class="info-value ${clr(m.gainCOP)}">${fC(m.gainCOP)} (${fP(m.pctCOP)})</span></div>
+    <div class="info-row"><span class="info-label">Resultado COP real</span><span class="info-value ${clr(m.gainCOP)}">${fC(m.gainCOP)} (${fP(m.pctCOP)})</span></div>
     <div class="info-row"><span class="info-label">TRM promedio de compra</span><span class="info-value y">${fN(m.avgTRM)}</span></div>
     <div class="info-row"><span class="info-label">Depósitos 2025 / 2026+</span><span class="info-value">${t25} / ${42-t25+(t26n>0?t26n:0)}</span></div>`;
 }
