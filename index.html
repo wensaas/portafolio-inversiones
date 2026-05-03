@@ -822,14 +822,16 @@ function renderCharts(m) {
       }}
   });
 
-  // 2. Composición por activo (doughnut)
+  // 2. Composición por activo (doughnut) — todo en USD equivalente
+  const fondoUSD = state.fAct / m.trm;  // Fondo Trii: COP → USD al TRM actual
+  const totalUSDchart = assets.reduce((s,a)=>s+a.value,0) + fondoUSD;
   if(cCompo) cCompo.destroy();
   cCompo = new Chart(document.getElementById('chartCompo'),{
     type:'doughnut',
     data:{
       labels:[...assets.map(a=>a.ticker),'Fondo Trii'],
       datasets:[{
-        data:[...assets.map(a=>a.value), state.fAct],
+        data:[...assets.map(a=>a.value), fondoUSD],
         backgroundColor:[...assets.map(a=>a.color),'#3fb950'],
         borderColor:'#161b22',borderWidth:2
       }]
@@ -837,8 +839,10 @@ function renderCharts(m) {
     options:{responsive:true,
       plugins:{legend:{labels:{font:{size:10},boxWidth:10}},
         tooltip:{callbacks:{label:ctx=>{
-          const tot=assets.reduce((s,a)=>s+a.value,0)+state.fAct;
-          return ` ${fU(ctx.parsed)} (${(ctx.parsed/tot*100).toFixed(1)}%)`;
+          const isLast = ctx.dataIndex === assets.length;
+          const pct = (ctx.parsed / totalUSDchart * 100).toFixed(1);
+          if(isLast) return ` ${fC(state.fAct)} COP (≈${fU(fondoUSD)}) · ${pct}%`;
+          return ` ${fU(ctx.parsed)} · ${pct}%`;
         }}}}}
   });
 
